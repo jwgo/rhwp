@@ -4,7 +4,7 @@
 //! **OLE 개체**이고, 그 `Contents` 스트림(`Hwp 5.0 Equation Editor` 서명)에 담긴 스크립트는
 //! 현행 수식 문법과 다른 방언이다. 두 가지가 다르다.
 //!
-//! 1. 명령이 역슬래시로 시작한다 — `\SUB` `\SUP` `\OVER` `\BAR` `\CDOT` `\RTN` `\(`.
+//! 1. 명령이 역슬래시로 시작한다 — `\SUB` `\SUP` `\OVER` `\BAR` `\SQRT` `\SUM` `\CDOT` `\RTN` `\(`.
 //! 2. **`\TAB` 이 인자 종결자**다. 중괄호가 없고, 인자는 `\TAB` 이 닫는다.
 //!
 //! ```text
@@ -186,6 +186,30 @@ impl Cursor {
                     let arg = self.parse_sequence(true, depth + 1)?;
                     out.push_str(" bar {");
                     out.push_str(arg.trim());
+                    out.push_str("} ");
+                }
+                // 한/글 97 수식이 같은 식을 현행 문법으로도 저장한 개체에서 `\SQRT` 는 인자
+                // 하나, `\SUM` 은 아래 끝·위 끝·피가산식 세 인자를 받는다
+                // (`sqrt { … }`, `sum from { t=1 } to { T } { … }`). 파서는 `from`·`to`
+                // 를 극한으로 읽지 않으므로 같은 뜻의 `_`·`^` 로 옮긴다.
+                "SQRT" => {
+                    self.consume_command(&name);
+                    let arg = self.parse_sequence(true, depth + 1)?;
+                    out.push_str(" sqrt {");
+                    out.push_str(arg.trim());
+                    out.push_str("} ");
+                }
+                "SUM" => {
+                    self.consume_command(&name);
+                    let lower = self.parse_sequence(true, depth + 1)?;
+                    let upper = self.parse_sequence(true, depth + 1)?;
+                    let summand = self.parse_sequence(true, depth + 1)?;
+                    out.push_str(" sum _{");
+                    out.push_str(lower.trim());
+                    out.push_str("} ^{");
+                    out.push_str(upper.trim());
+                    out.push_str("} {");
+                    out.push_str(summand.trim());
                     out.push_str("} ");
                 }
                 "RTN" => {
